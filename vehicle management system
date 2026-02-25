@@ -1,0 +1,191 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define FINE_PER_DAY 200   // Fine amount per extra day
+
+struct Vehicle {
+    int id;
+    char type[20];
+    char model[50];
+    float rentPerDay;
+    int available;
+    int rentedDays;   // planned rental days
+};
+
+void addVehicle();
+void viewAvailableVehicles();
+void rentVehicle();
+void returnVehicle();
+
+int main() {
+    int choice;
+
+    while (1) {
+        printf("\n===== VEHICLE RENTAL SYSTEM =====\n");
+        printf("1. Add Vehicle\n");
+        printf("2. View Available Vehicles\n");
+        printf("3. Rent Vehicle\n");
+        printf("4. Return Vehicle\n");
+        printf("5. Exit\n");
+        printf("Enter choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1: addVehicle(); break;
+            case 2: viewAvailableVehicles(); break;
+            case 3: rentVehicle(); break;
+            case 4: returnVehicle(); break;
+            case 5: exit(0);
+            default: printf("Invalid choice!\n");
+        }
+    }
+}
+
+void addVehicle() {
+    FILE *fp = fopen("vehicles.dat", "ab");
+    if (!fp) {
+        printf("File error!\n");
+        return;
+    }
+
+    struct Vehicle v;
+
+    printf("Enter Vehicle ID: ");
+    scanf("%d", &v.id);
+
+    printf("Enter Type (Car/Bike): ");
+    scanf(" %[^\n]", v.type);
+
+    printf("Enter Model: ");
+    scanf(" %[^\n]", v.model);
+
+    printf("Enter Rent per Day: ");
+    scanf("%f", &v.rentPerDay);
+
+    v.available = 1;
+    v.rentedDays = 0;
+
+    fwrite(&v, sizeof(v), 1, fp);
+    fclose(fp);
+
+    printf("Vehicle Added Successfully!\n");
+}
+
+void viewAvailableVehicles() {
+    FILE *fp = fopen("vehicles.dat", "rb");
+    if (!fp) {
+        printf("No vehicles found!\n");
+        return;
+    }
+
+    struct Vehicle v;
+    int found = 0;
+
+    printf("\n===== AVAILABLE VEHICLES =====\n");
+
+    while (fread(&v, sizeof(v), 1, fp)) {
+        if (v.available == 1) {
+            found = 1;
+            printf("\n------------------------\n");
+            printf("ID: %d\n", v.id);
+            printf("Type: %s\n", v.type);
+            printf("Model: %s\n", v.model);
+            printf("Rent/Day: %.2f\n", v.rentPerDay);
+            printf("------------------------\n");
+        }
+    }
+
+    if (!found)
+        printf("No vehicles available.\n");
+
+    fclose(fp);
+}
+
+void rentVehicle() {
+    FILE *fp = fopen("vehicles.dat", "rb+");
+    if (!fp) {
+        printf("File error!\n");
+        return;
+    }
+
+    int id, days;
+    struct Vehicle v;
+
+    printf("Enter Vehicle ID to Rent: ");
+    scanf("%d", &id);
+
+    while (fread(&v, sizeof(v), 1, fp)) {
+        if (v.id == id && v.available == 1) {
+
+            printf("Enter Number of Days: ");
+            scanf("%d", &days);
+
+            float estimate = days * v.rentPerDay;
+            printf("Estimated Cost: %.2f\n", estimate);
+
+            v.available = 0;
+            v.rentedDays = days;
+
+            fseek(fp, -sizeof(v), SEEK_CUR);
+            fwrite(&v, sizeof(v), 1, fp);
+
+            printf("Vehicle Rented Successfully!\n");
+            fclose(fp);
+            return;
+        }
+    }
+
+    printf("Vehicle not available!\n");
+    fclose(fp);
+}
+
+void returnVehicle() {
+    FILE *fp = fopen("vehicles.dat", "rb+");
+    if (!fp) {
+        printf("File error!\n");
+        return;
+    }
+
+    int id, actualDays;
+    struct Vehicle v;
+
+    printf("Enter Vehicle ID to Return: ");
+    scanf("%d", &id);
+
+    while (fread(&v, sizeof(v), 1, fp)) {
+        if (v.id == id && v.available == 0) {
+
+            printf("Enter Actual Days Used: ");
+            scanf("%d", &actualDays);
+
+            float rentCost = v.rentedDays * v.rentPerDay;
+            float fine = 0;
+
+            if (actualDays > v.rentedDays) {
+                int extraDays = actualDays - v.rentedDays;
+                fine = extraDays * FINE_PER_DAY;
+            }
+
+            float total = rentCost + fine;
+
+            v.available = 1;
+            v.rentedDays = 0;
+
+            fseek(fp, -sizeof(v), SEEK_CUR);
+            fwrite(&v, sizeof(v), 1, fp);
+
+            printf("\n===== BILL DETAILS =====\n");
+            printf("Rent Cost: %.2f\n", rentCost);
+            printf("Fine: %.2f\n", fine);
+            printf("Total Amount: %.2f\n", total);
+            printf("Vehicle Returned Successfully!\n");
+
+            fclose(fp);
+            return;
+        }
+    }
+
+    printf("Vehicle not found or already returned!\n");
+    fclose(fp);
+}
